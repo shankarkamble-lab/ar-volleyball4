@@ -1,0 +1,2 @@
+{ "name": "AR Volleyball", "short_name": "AR Volley", "start_url": "./", "display": "fullscreen", "orientation": "landscape",
+  "background_color": "#07112a", "theme_color": "#07112a", "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

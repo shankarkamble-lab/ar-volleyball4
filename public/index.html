@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07112a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>AR Volleyball</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script src="vendor/peerjs.min.js" defer></script>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="gl"></canvas>
+
+<!-- LOADING -->
+<section id="loading" class="screen show">
+  <div class="load-wrap">
+    <div class="load-ball"><div class="ball-css"></div><div class="ball-shadow"></div></div>
+    <h1 class="logo">AR<span>VOLLEY</span></h1>
+    <div class="bar"><i id="load-bar"></i></div>
+    <p id="load-text">Loading…</p>
+  </div>
+</section>
+
+<!-- MENU -->
+<section id="menu" class="screen">
+  <div class="menu-grid">
+    <div class="menu-title">
+      <h1 class="logo big">AR<span>VOLLEY</span></h1>
+      <p class="tag">Volleyball in your real world</p>
+      <button class="btn primary huge" data-go="play">▶ PLAY</button>
+      <div class="row small-btns">
+        <button class="btn glass" data-go="settings">⚙ SETTINGS</button>
+        <button class="btn glass" data-go="howto">? HOW TO PLAY</button>
+        <button class="btn glass" id="menu-stadium">🏟 STADIUM SETUP</button>
+      </div>
+    </div>
+    <div class="modes">
+      <button class="mode-card solo" data-go="solo"><b>SOLO MODE</b><small>You vs AI · Easy · Medium · Hard</small></button>
+      <button class="mode-card team" data-go="team"><b>TEAM MODE</b><small>Online rooms · 1v1 or 2v2 with room codes</small></button>
+      <button class="mode-card friend" data-go="friend"><b>FRIEND MODE</b><small>Private match · invite a friend by link</small></button>
+    </div>
+  </div>
+</section>
+
+<!-- SOLO -->
+<section id="solo" class="screen panel-screen">
+  <div class="panel">
+    <header><button class="back" data-go="menu">‹</button><h2>SOLO MODE</h2></header>
+    <div class="diffs">
+      <button class="diff" data-diff="easy"><b>EASY</b><small>Slow reactions, basic serves, weak attacks, makes mistakes</small></button>
+      <button class="diff" data-diff="medium"><b>MEDIUM</b><small>Faster, accurate passing, powerful attacks, some blocks</small></button>
+      <button class="diff" data-diff="hard"><b>HARD</b><small>Very fast, jump serves, smart placement, strategic blocks</small></button>
+    </div>
+    <label class="field">Match format <select id="solo-format"></select></label>
+    <button class="btn primary wide" id="solo-start">START MATCH</button>
+  </div>
+</section>
+
+<!-- TEAM -->
+<section id="team" class="screen panel-screen">
+  <div class="panel">
+    <header><button class="back" data-go="menu">‹</button><h2>TEAM MODE · ONLINE</h2></header>
+    <div class="two-opt">
+      <button class="opt-card" id="team-create"><b>CREATE ROOM</b><small>Get a room code and share it</small></button>
+      <button class="opt-card" id="team-join"><b>JOIN ROOM</b><small>Enter a code from another player</small></button>
+    </div>
+    <div class="opts">
+      <label class="field">Teams <select id="team-size"><option value="2">2 vs 2</option><option value="1">1 vs 1</option></select></label>
+      <label class="field">Format <select id="team-format"></select></label>
+      <label class="field check"><input type="checkbox" id="team-fill" checked> Fill empty spots with AI</label>
+    </div>
+    <p class="note" id="net-note"></p>
+  </div>
+</section>
+
+<!-- FRIEND -->
+<section id="friend" class="screen panel-screen">
+  <div class="panel">
+    <header><button class="back" data-go="menu">‹</button><h2>FRIEND MODE</h2></header>
+    <div class="two-opt">
+      <button class="opt-card" id="friend-invite"><b>INVITE A FRIEND</b><small>Create a private match and send the link</small></button>
+      <button class="opt-card" id="friend-join"><b>JOIN FRIEND</b><small>Enter your friend's code</small></button>
+    </div>
+    <div class="opts">
+      <label class="field">Match <select id="friend-size"><option value="1">1 vs 1</option><option value="2">2 vs 2 (friends + AI)</option></select></label>
+      <label class="field">Format <select id="friend-format"></select></label>
+      <label class="field">Your name <input id="friend-name" maxlength="14"></label>
+    </div>
+  </div>
+</section>
+
+<!-- JOIN -->
+<section id="join" class="screen panel-screen">
+  <div class="panel narrow">
+    <header><button class="back" id="join-back">‹</button><h2 id="join-title">JOIN ROOM</h2></header>
+    <label class="field">Room code <input id="join-code" class="code-input" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123"></label>
+    <label class="field">Your name <input id="join-name" maxlength="14"></label>
+    <button class="btn primary wide" id="join-go">JOIN</button>
+    <p class="error" id="join-error"></p>
+  </div>
+</section>
+
+<!-- LOBBY -->
+<section id="lobby" class="screen panel-screen">
+  <div class="panel">
+    <header><button class="back" id="lobby-leave">‹</button><h2 id="lobby-title">ROOM</h2></header>
+    <div class="code-row">
+      <div><small>ROOM CODE</small><div class="room-code" id="lobby-code">······</div></div>
+      <button class="btn glass" id="lobby-copy">COPY CODE</button>
+      <button class="btn glass" id="lobby-share">INVITE</button>
+    </div>
+    <p class="status" id="lobby-status">Waiting for players…</p>
+    <div class="teams">
+      <div class="team-col t0"><h3>BLUE</h3><ul id="lobby-t0"></ul><button class="btn glass small" data-team="0">Join Blue</button></div>
+      <div class="team-col t1"><h3>RED</h3><ul id="lobby-t1"></ul><button class="btn glass small" data-team="1">Join Red</button></div>
+    </div>
+    <button class="btn primary wide" id="lobby-start" disabled>START MATCH</button>
+  </div>
+</section>
+
+<!-- CAMERA SETUP -->
+<section id="camsetup" class="screen panel-screen">
+  <div class="panel">
+    <header><button class="back" id="cam-back">‹</button><h2>CAMERA SETUP</h2></header>
+    <div class="cam-tips">
+      <div class="tip"><div class="tip-ico">📱</div><p><b>Hold the phone sideways</b> with both thumbs, or prop it on a stand at chest height.</p></div>
+      <div class="tip"><div class="tip-ico">↘</div><p><b>Point the back camera</b> at an open floor area. The court appears in front of you.</p></div>
+      <div class="tip"><div class="tip-ico">🛡</div><p id="safety-tip"><b>Stay safe.</b> You play with the joystick, so you don't need to walk. Keep the area clear.</p></div>
+    </div>
+    <div class="move-pick">
+      <span>MOVEMENT</span>
+      <button class="seg" data-move="joystick">🕹 JOYSTICK</button>
+      <button class="seg" data-move="body">🏃 YOUR BODY</button>
+    </div>
+    <p class="move-info" id="move-info"></p>
+    <p class="status" id="cam-status"></p>
+    <div class="cam-buttons">
+      <button class="btn primary" id="cam-start">USE BACK CAMERA</button>
+      <button class="btn glass" id="cam-xr" hidden>PLACE ON FLOOR (AR)</button>
+      <button class="btn glass" id="cam-none">PLAY WITHOUT CAMERA</button>
+    </div>
+    <p class="note" id="cam-note"></p>
+  </div>
+</section>
+
+<!-- STADIUM SETUP -->
+<section id="setup" class="screen panel-screen">
+  <div class="panel tall setup-panel">
+    <header><button class="back" id="su-back">‹</button><h2>STADIUM SETUP</h2><div class="su-dots" id="su-dots"></div></header>
+    <div class="su-body">
+      <div class="su-left">
+        <div class="su-step" data-s="0">
+          <h3>1 · YOUR HEIGHT</h3>
+          <p>Used for your eye height in the game and for your step length.</p>
+          <label class="field">Height <input type="range" id="su-height" min="120" max="210" step="1"><span class="val big" id="su-height-v"></span></label>
+          <p class="su-note" id="su-eye"></p>
+        </div>
+        <div class="su-step" data-s="1">
+          <h3>2 · YOUR PLAY AREA</h3>
+          <p>Measure the free floor space where you will play. Your area becomes <b>your half of the court</b>: the back of the area is your baseline, the front is the net.</p>
+          <label class="field">Width (left ↔ right) <input type="range" id="su-w" min="1.5" max="15" step="0.1"><span class="val big" id="su-w-v"></span></label>
+          <label class="field">Length (back ↔ front) <input type="range" id="su-d" min="1.5" max="20" step="0.1"><span class="val big" id="su-d-v"></span></label>
+          <p class="su-note" id="su-scale"></p>
+        </div>
+        <div class="su-step" data-s="2">
+          <h3>3 · MEASURING WALK</h3>
+          <p id="su-walk-text">Stand at the <b>back-centre</b> of your area. Tap <b>GO</b>, walk normally in a straight line to the <b>front edge</b>, then tap <b>STOP</b>. This measures your exact step length.</p>
+          <div class="su-walk"><button class="btn primary" id="su-go">GO</button><div class="su-count"><b id="su-steps">0</b><small>STEPS</small></div><div class="su-count"><b id="su-stride">–</b><small>STEP LENGTH</small></div></div>
+          <p class="su-note" id="su-walk-msg"></p>
+        </div>
+        <div class="su-step" data-s="3">
+          <h3>4 · TAKE YOUR POSITION</h3>
+          <p>Go to the <b>START mark</b> (back-centre of your area). <b>Face the net direction</b> (towards the front of your area) and hold the phone the way you will play.</p>
+          <p class="su-note">After every point, walk back to the START mark – the game tells you when.</p>
+          <p class="su-safety">⚠ Clear the area: no furniture, stairs, pets or people. Glance up while you run.</p>
+        </div>
+      </div>
+      <div class="su-right"><canvas id="su-map" width="300" height="300"></canvas><small id="su-map-cap">Your room → your half of the court</small></div>
+    </div>
+    <div class="su-nav"><button class="btn glass" id="su-prev">BACK</button><button class="btn glass" id="su-saved">PLAY WITH SAVED SETUP</button><button class="btn primary" id="su-next">NEXT</button></div>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section id="settings" class="screen panel-screen">
+  <div class="panel tall">
+    <header><button class="back" id="settings-back">‹</button><h2>SETTINGS</h2></header>
+    <div class="settings-grid" id="settings-grid"></div>
+  </div>
+</section>
+
+<!-- HOW TO PLAY -->
+<section id="howto" class="screen panel-screen">
+  <div class="panel tall">
+    <header><button class="back" data-go="menu">‹</button><h2>HOW TO PLAY</h2></header>
+    <button class="btn primary wide" id="howto-tutorial">▶ START INTERACTIVE TUTORIAL</button>
+    <div class="howto-grid" id="howto-grid"></div>
+    <div class="rules">
+      <h3>Rules</h3>
+      <ul>
+        <li>Up to <b>3 touches</b> per side, then the ball must go over the net. A block doesn't count as a touch.</li>
+        <li>Ball lands in the opponent's court = your point. Ball out, into the net, under the net or outside the antennae = their point.</li>
+        <li>No catching: every touch is an instant hit. In 2v2 a player can't touch twice in a row. In 1v1 you may play your own pass, set and spike.</li>
+        <li>Rally scoring to 25, win by 2. The winner of a rally serves; in 2v2 the team rotates its server when it wins the serve back.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- GAME HUD (also the WebXR dom-overlay root) -->
+<section id="game-ui" class="screen hud">
+  <div class="scoreboard">
+    <div class="sb-team t0"><span class="sb-name" id="sb-n0">YOU</span><span class="sb-sets" id="sb-s0"></span><span class="sb-serve" id="sb-v0">●</span></div>
+    <div class="sb-score"><b id="sb-p0">0</b><i>:</i><b id="sb-p1">0</b><small id="sb-set">SET 1</small></div>
+    <div class="sb-team t1"><span class="sb-serve" id="sb-v1">●</span><span class="sb-sets" id="sb-s1"></span><span class="sb-name" id="sb-n1">AI</span></div>
+  </div>
+  <div class="touches" id="touches"><i></i><i></i><i></i></div>
+  <button class="pause-btn" id="pause-btn" aria-label="Pause">❚❚</button>
+  <div class="net-ping" id="net-ping"></div>
+  <div class="status-line" id="status-line"></div>
+  <div class="countdown" id="countdown"></div>
+  <div class="banner" id="banner"><b id="banner-big"></b><small id="banner-small"></small></div>
+  <div class="toast" id="toast"></div>
+  <div class="tut-panel" id="tut-panel" hidden><div class="tut-step" id="tut-step"></div><div class="tut-text" id="tut-text"></div><div class="tut-btns"><button class="btn glass small" id="tut-skip">SKIP STEP</button><button class="btn glass small" id="tut-exit">EXIT</button></div></div>
+  <div class="xr-place" id="xr-place" hidden><p>Move the phone slowly to find the floor.<br>When the yellow ring appears, tap PLACE COURT.</p><button class="btn primary" id="xr-place-btn">PLACE COURT</button></div>
+  <div id="controls" class="controls"></div>
+  <!-- COURT ADJUST (in the camera view) -->
+  <div class="adjust" id="adjust" hidden>
+    <div class="adj-touch" id="adj-touch"></div>
+    <div class="adj-top"><b>ADJUST YOUR COURT</b><span id="adj-size"></span></div>
+    <div class="adj-tip">🤏 <b>Pinch</b> to make the court bigger or smaller (twist to turn it) · drag the <b>●</b> ends to stretch it · drag with one finger to move it</div>
+    <div class="adj-bar">
+      <label>Phone height <input type="range" id="adj-eye" min="0.8" max="2.0" step="0.05"><span id="adj-eye-v"></span></label>
+      <button class="btn glass small" id="adj-reset">RESET</button>
+      <button class="btn primary" id="adj-done">DONE ✓</button>
+    </div>
+  </div>
+  <div class="ready-panel" id="ready" hidden>
+    <b>GO TO YOUR START MARK</b>
+    <p id="ready-text">Walk to the <span class="y">yellow START mark</span> at your end of the court, face the net, then tap PLAY.</p>
+    <div class="row"><button class="btn glass small" id="ready-measure">📏 MEASURE MY STEPS</button><button class="btn primary" id="ready-play">PLAY ▶</button></div>
+    <p class="su-note" id="ready-msg"></p>
+  </div>
+  <div class="step-meter" id="step-meter" hidden>🏃 <i id="step-text">MOVE!</i></div>
+  <canvas class="minimap" id="minimap" width="120" height="140" hidden></canvas>
+  <div class="go-start" id="go-start" hidden>↩ WALK BACK TO YOUR START MARK</div>
+
+  <!-- PAUSE -->
+  <div class="overlay" id="pause" hidden>
+    <div class="panel narrow">
+      <h2>PAUSED</h2>
+      <button class="btn primary wide" id="p-resume">RESUME</button>
+      <button class="btn glass wide" id="p-restart">RESTART MATCH</button>
+      <button class="btn glass wide" id="p-calib">RECALIBRATE / REPOSITION COURT</button>
+      <div class="calib" id="calib" hidden></div>
+      <button class="btn glass wide" id="p-view">VIEW: FIRST PERSON</button>
+      <button class="btn glass wide" id="p-quit">QUIT TO MENU</button>
+    </div>
+  </div>
+  <!-- RESULTS -->
+  <div class="overlay" id="results" hidden>
+    <div class="panel narrow results">
+      <div class="trophy">🏆</div>
+      <h2 id="res-title">YOU WIN!</h2>
+      <p id="res-score"></p>
+      <button class="btn primary wide" id="r-again">REMATCH</button>
+      <button class="btn glass wide" id="r-diff">CHANGE DIFFICULTY</button>
+      <button class="btn glass wide" id="r-menu">MAIN MENU</button>
+    </div>
+  </div>
+</section>
+
+<div id="rotate"><div class="rot-ico">↻</div><p>Turn your phone sideways to play</p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

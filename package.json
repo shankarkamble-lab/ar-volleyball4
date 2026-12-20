@@ -1,0 +1,20 @@
+{
+  "name": "ar-volleyball",
+  "version": "1.0.0",
+  "description": "Mobile AR volleyball game (Three.js + WebXR) with online rooms",
+  "type": "module",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node tests/sim.test.mjs && node tests/motion.test.mjs && node tests/visual.test.mjs && node tests/net.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "peerjs": "^1.5.4",
+    "three": "0.170.0"
+  }
+}
