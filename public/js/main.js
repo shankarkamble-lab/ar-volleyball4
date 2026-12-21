@@ -35,11 +35,22 @@ window.__arvb = { get ctx() { return ctx; }, get world() { return world; }, S, l
 
 async function boot() {
   await progress(10, 'Starting graphics…');
-  renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: S.quality !== 'low', alpha: true, powerPreference: 'high-performance' });
+  renderer = createRenderer();
+  if (!renderer) {
+    const inApp = /FBAN|FBAV|Instagram|Line\/|; wv\)|WebView/i.test(navigator.userAgent);
+    $('load-text').innerHTML = '⚠ This browser could not start 3D graphics (WebGL).<br>' +
+      (inApp ? 'You are in an app\'s built-in browser – open this link in <b>Chrome</b> (Android) or <b>Safari</b> (iPhone).'
+        : 'Open the link in <b>Chrome</b> or <b>Safari</b>, turn off battery-saver mode, and make sure “Use hardware acceleration” is on (Chrome → Settings → System), then reload.');
+    $('load-text').style.cssText = 'color:#ffb0b0;line-height:1.5;font-size:14px';
+    return;
+  }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = S.quality !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.xr.enabled = true;
+  // the phone can drop the 3D context (memory pressure, app switch): tell the player instead of freezing
+  $('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); toast('Graphics were paused by the phone – tap to continue (reload if it stays black)', 5000); });
+  $('gl').addEventListener('webglcontextrestored', () => toast('Graphics restored ✓'));
   applyPixelRatio();
   camera = new THREE.PerspectiveCamera(S.fov, innerWidth / innerHeight, 0.05, 200);
   camDummy = new THREE.PerspectiveCamera();
@@ -90,6 +101,20 @@ async function boot() {
   addEventListener('pointerdown', () => { audio.init(); audio.setMusic(mode === 'play' ? 'game' : 'menu'); }, { once: true });
 }
 
+// Try the best graphics settings first, then simpler ones (older phones, battery saver, in-app browsers)
+function createRenderer() {
+  const canvas = $('gl');
+  const tries = [
+    { antialias: S.quality !== 'low', alpha: true, powerPreference: 'high-performance' },
+    { antialias: false, alpha: true, powerPreference: 'default' },
+    { antialias: false, alpha: true, powerPreference: 'low-power', precision: 'mediump', failIfMajorPerformanceCaveat: false },
+  ];
+  for (const opts of tries) {
+    try { const r = new THREE.WebGLRenderer({ canvas, ...opts }); if (opts !== tries[0]) { S.quality = 'low'; } return r; }
+    catch (e) { console.warn('WebGL attempt failed', opts, e.message); }
+  }
+  return null;
+}
 function applyPixelRatio() {
   const dpr = devicePixelRatio || 1;
   renderer.setPixelRatio(S.quality === 'low' ? Math.min(dpr, 1) : S.quality === 'medium' ? Math.min(dpr, 1.5) : Math.min(dpr, 2));
